@@ -46,6 +46,8 @@ const HELP = `
     --max-nodes <n>  how many modules the graph draws (default ${DEFAULT_MAX_NODES})
     --deep           run the Python sidecar: clusters, betweenness, cycle cuts
     --mode <mode>    open the UI in overview, dead or diff
+    --since <ref>    diff against a ref instead of the working tree
+    --ignore <glob>  exclude paths from analysis (repeatable)
     --no-open        do not open a browser
     --quiet          suppress the terminal report
     --version        print the version
@@ -97,11 +99,18 @@ export async function main(argv: string[]): Promise<number> {
 
   const deep = flags.deep === true;
 
-  const mode = flags.mode;
-  if (mode !== undefined && !(MODES as readonly string[]).includes(mode)) {
-    error(`--mode must be one of ${MODES.join(", ")}, got \`${mode}\`.`);
+  const since = flags.since;
+  const ignore = flags.ignore;
+
+  if (flags.mode !== undefined && !(MODES as readonly string[]).includes(flags.mode)) {
+    error(`--mode must be one of ${MODES.join(", ")}, got \`${flags.mode}\`.`);
     return 1;
   }
+
+  // Asking for a diff and then landing on the overview would be answering a
+  // different question from the one that was asked. An explicit `--mode` still
+  // wins, because someone who names both means it.
+  const mode = flags.mode ?? (since === undefined ? undefined : "diff");
 
   const maxNodes =
     flags["max-nodes"] === undefined ? undefined : Number(flags["max-nodes"]);
@@ -122,6 +131,8 @@ export async function main(argv: string[]): Promise<number> {
         dir: resolve(target ?? process.cwd()),
         maxNodes,
         deep,
+        since,
+        ignore,
         quiet: true,
       });
       process.stdout.write(`${JSON.stringify(snapshot)}\n`);
@@ -135,6 +146,8 @@ export async function main(argv: string[]): Promise<number> {
         out: flags.out ?? (await defaultOut(dir)),
         maxNodes,
         deep,
+        since,
+        ignore,
         quiet,
       });
       return 0;
@@ -161,6 +174,8 @@ export async function main(argv: string[]): Promise<number> {
         out: flags.out ?? (await defaultOut(dir)),
         maxNodes,
         deep,
+        since,
+        ignore,
         quiet,
       });
       await runServe({
@@ -186,6 +201,7 @@ const CONFIG = {
     quiet: { type: "boolean" },
     "no-open": { type: "boolean" },
     "max-nodes": { type: "string" },
+    ignore: { type: "string", multiple: true },
     // Declared so they fail with an explanation rather than "unknown option".
     mode: { type: "string" },
     since: { type: "string" },

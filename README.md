@@ -10,10 +10,11 @@ then opens a local UI to explore it.
 npx vibespector
 ```
 
-> **Status: pre-alpha.** Milestones 0–3 of 9 are done: the module graph is built
-> and correct, the CLI runs, and the UI is a searchable file tree beside a
-> pan-and-zoom graph. Files are not yet classified by framework role, and nothing
-> is published.
+> **Status: pre-alpha.** Milestones 0–7 of 9 are done: all three modes work.
+> The module graph is built and correct, files are classified by framework role
+> and by where they run, dead code is reported with a reason for every finding,
+> and your working-tree diff is projected onto the architecture. What is left is
+> caching and watch mode (M8) and publishing (M9), so nothing is on npm yet.
 >
 > The roadmap, architecture, decision log and open questions live in
 > [PLAN.md](./PLAN.md).
@@ -22,9 +23,63 @@ npx vibespector
 
 | Mode            | Question it answers                                           | Status           |
 | --------------- | ------------------------------------------------------------- | ---------------- |
-| **Overview**    | What is this codebase, and how do the modules relate?         | tree + graph     |
-| **Dead code**   | What can I safely delete?                                     | milestone 6      |
-| **Uncommitted** | What did my working tree touch, and what is downstream of it? | milestone 7      |
+| **Overview**    | What is this codebase, and how do the modules relate?         | tree + graph + detail drawer |
+| **Dead code**   | What can I safely delete?                                     | unused files, exports and dependencies, each with a reason |
+| **Uncommitted** | What did my working tree touch, and what is downstream of it? | four-tier blast radius |
+
+### What it knows about a file
+
+The React and Next adapters classify every file by what it *is* (`page`,
+`layout`, `api-route`, `server-action`, `component`, `hook`, `util`, `type`, …)
+and, separately, by where it *runs*. Runtime is propagated from `'use client'`
+and `'use server'` directives and from Next's convention files, across the
+import graph — so a component with no directive is server or client depending on
+which entry point reaches it, which is how Next itself decides.
+
+A module reached by neither graph stays `unknown`. It runs nowhere, and calling
+it `server` because most code is would be inventing a fact about dead code.
+
+Selecting a file opens a drawer with its description, its exported symbols, and
+— for components — a props table. Props are extracted from a local interface, an
+inline type literal or an `FC<Props>` type argument; anything built from
+`ComponentProps<typeof X>`, a spread or an HOC reports `unresolved` with an empty
+list rather than showing a partial surface as though it were the whole one.
+
+### Dead code
+
+`vibespector --mode dead` lists unused files, unused exports and unused
+dependencies. Every finding carries a reason, rendered verbatim, and dismissals
+are written to `.vibespector/dismissed.json` in the project — "we looked at this
+and it is fine" is a fact about the codebase, so it belongs next to the code
+where the next person will find it in review.
+
+Framework conventions are excluded by name: `app/page.tsx`, `middleware.ts` and
+a package's declared entry point have no importers by design, and a tool that
+tells you to delete your application gets uninstalled before it gets read.
+
+### Uncommitted
+
+`vibespector --mode diff`, or `--since main` for what a branch has done. Your
+diff is projected onto the graph and split into four tiers, because one number
+would be useless:
+
+- **Changed** — what you edited.
+- **Downstream** — transitively imports it. These rebuild.
+- **Across an RPC boundary** — calls a changed server action. The code never
+  shipped in their bundle, so nothing rebuilds, but the contract just moved.
+- **Type-only** — reaches the change through `import type` alone. Those edges
+  are erased at build time: a recompile, not a rebuild.
+
+### Deep analysis
+
+`--deep` runs an optional Python sidecar for the three things that genuinely
+need a graph library: Louvain community detection, betweenness centrality, and a
+greedy minimum-feedback-arc-set — "cut these 3 edges and 14 cycles vanish".
+
+The clusters are the interesting output: they are the subsystems the code
+actually has, which frequently disagree with the ones the folder tree claims.
+Install it with `python3 -m pip install networkx`; `vibespector doctor` reports
+whether it is available. Everything else works without it.
 
 ### The graph
 
@@ -45,13 +100,28 @@ vibespector json [dir]         write a snapshot to stdout, for CI
 vibespector doctor [dir]       report what this environment supports
 ```
 
-`--max-nodes <n>` (default 1500) caps how many modules the graph draws, keeping
-the best-connected ones. It is a cap on the drawing, not on the analysis: every
-file stays in the snapshot, the tree and the search box.
+```
+--mode overview|dead|diff   which mode the UI opens in
+--since <ref>               diff against a ref instead of the working tree
+--deep                      run the Python sidecar
+--ignore <glob>             exclude paths from analysis (repeatable)
+--max-nodes <n>             how many modules the graph draws (default 1500)
+--port <n>  --host <h>  --out <path>  --no-open  --quiet
+```
 
-Flags the roadmap promises but no milestone has built yet — `--watch`, `--deep`,
-`--mode`, `--since` — are rejected by name with the milestone they arrive in.
-A flag that is silently accepted and does nothing is worse than one that fails.
+`--since` implies `--mode diff` unless you say otherwise: asking for a diff and
+landing on the overview answers a different question from the one you asked.
+
+`--max-nodes` caps the drawing, not the analysis. Every file stays in the
+snapshot, the tree and the search box.
+
+`--ignore` exists because this repo needed it. `fixtures/` here are analysis
+targets that are deliberately never installed, and without an escape hatch every
+one of them is correctly but uselessly reported as dead code.
+
+Flags the roadmap promises but no milestone has built yet — `--watch` and
+`--no-cache` — are rejected by name with the milestone they arrive in. A flag
+that is silently accepted and does nothing is worse than one that fails.
 
 ## Repo layout
 

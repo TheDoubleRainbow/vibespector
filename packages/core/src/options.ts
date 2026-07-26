@@ -70,6 +70,13 @@ export interface AnalyzeOptions {
    * that is already complete without it.
    */
   deep?: boolean;
+  /**
+   * Compare against this ref instead of the working tree.
+   *
+   * `--since main` answers "what has this branch done", which is a different
+   * and usually more useful question than "what have I not committed yet".
+   */
+  since?: string;
   /** Called as each stage finishes, so a CLI can render progress live. */
   onStage?: (report: StageReport) => void;
 }
@@ -80,6 +87,7 @@ export interface ResolvedAnalyzeOptions {
   skipStages: ReadonlySet<string>;
   maxNodes: number;
   deep: boolean;
+  since: string | undefined;
   onStage: ((report: StageReport) => void) | undefined;
 }
 
@@ -93,6 +101,7 @@ export function resolveOptions(options: AnalyzeOptions = {}): ResolvedAnalyzeOpt
         ? DEFAULT_MAX_NODES
         : Math.max(0, Math.floor(options.maxNodes)),
     deep: options.deep === true,
+    since: options.since === undefined || options.since === "" ? undefined : options.since,
     onStage: options.onStage,
   };
 }

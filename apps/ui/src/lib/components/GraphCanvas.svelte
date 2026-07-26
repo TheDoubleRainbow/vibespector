@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import type { Snapshot } from "@vibespector/schema";
-  import { clusterNodeIds } from "../filter.js";
+  import { scopeIds } from "../scope.js";
   import { deriveGraph } from "../graph/derive.js";
   import {
     IDENTITY,
@@ -15,6 +15,7 @@
     type Camera,
   } from "../graph/viewport.js";
   import { tweenCamera, type CameraTween } from "../motion/camera.js";
+  import { captureFlip, worthFlipping, type FlipHandle } from "../motion/flip.js";
   import { revealByGroup } from "../motion/reveal.js";
   import { select, view } from "../state/view.svelte.js";
   import EmptyState from "./EmptyState.svelte";
@@ -31,7 +32,7 @@
     deriveGraph(snapshot, {
       query: view.query,
       folders: view.folders,
-      ids: clusterNodeIds(snapshot, view.cluster),
+      ids: scopeIds(snapshot, view.mode, view.cluster),
       selected: view.selected,
     }),
   );
@@ -98,16 +99,72 @@
     untrack(() => {
       tween?.cancel();
       // The opening view arrives, it does not fly in from an arbitrary default.
-      // Every later re-frame is a move the reader asked for, so it is animated —
-      // watching the camera travel is what tells you where the survivors were.
       if (first) {
         camera = target;
         return;
       }
+
+      // When a Flip is about to run, the camera snaps and Flip owns the motion.
+      // Two animations moving the same pixels — one translating the whole world,
+      // one translating each node — do not compose into anything a reader can
+      // follow; they compose into a shuffle. Flip is the better of the two here
+      // because it is the one that can also show what left and what arrived.
+      if (pendingFlip !== undefined) {
+        camera = target;
+        return;
+      }
+
+      // Every other re-frame is a move the reader asked for, so it is animated —
+      // watching the camera travel is what tells you where the survivors were.
       tween = tweenCamera(camera, target, (next) => {
         camera = next;
       });
     });
+  });
+
+  /**
+   * Morphs between filters instead of cutting between them.
+   *
+   * The whole point of M7's Flip pass. Narrowing a hundred modules to four is
+   * otherwise a hard cut: the survivors appear somewhere new and you cannot tell
+   * which of the hundred they were. Recording where every node was, letting the
+   * filter apply, and animating from there means the survivors visibly travel —
+   * so "which ones made it" is something you watched rather than worked out.
+   *
+   * Keyed on the *filtered* node set rather than the culled one. Culling changes
+   * on every pan, and animating a pan node-by-node would be both wrong and
+   * expensive.
+   */
+  let visibleKey = $derived(graph.nodes.map((entry) => entry.node.id));
+  let flippedFor: string[] = [];
+  let pendingFlip: FlipHandle | undefined;
+
+  $effect.pre(() => {
+    const next = visibleKey;
+    const element = frame;
+    if (element === undefined) return;
+
+    // Nothing to morph *from* on the first render — that is the entrance, and
+    // `revealByGroup` already owns it.
+    if (flippedFor.length === 0 || !worthFlipping(flippedFor, next)) {
+      flippedFor = next;
+      return;
+    }
+
+    flippedFor = next;
+    pendingFlip = captureFlip([...element.querySelectorAll("[data-node-id]")]);
+  });
+
+  $effect(() => {
+    void visibleKey;
+    const handle = pendingFlip;
+    if (handle === undefined) return;
+    pendingFlip = undefined;
+
+    // After `tick`, not immediately. The camera snap above is itself a state
+    // change, and Flip measures the DOM — playing before Svelte has written the
+    // new transform would animate every node towards where it used to be going.
+    void tick().then(() => handle.play());
   });
 
   /**

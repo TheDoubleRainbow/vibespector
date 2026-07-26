@@ -145,6 +145,7 @@ describe.each(FIXTURES)("analyze(%s)", (fixture) => {
       "03-framework",
       "04-symbols",
       "05-deadcode",
+      "06-git",
       "07-metrics",
       "08-layout",
       "09-deep",

@@ -1,12 +1,14 @@
 <script lang="ts">
   import { deriveDegrees } from "./lib/degrees.js";
-  import { clusterNodeIds, filterNodes } from "./lib/filter.js";
+  import { filterNodes } from "./lib/filter.js";
+  import { scopeIds } from "./lib/scope.js";
   import type { Snapshot } from "@vibespector/schema";
   import { loadSnapshot, snapshotStore } from "./lib/state/snapshot.svelte.js";
   import { view, watchHistory } from "./lib/state/view.svelte.js";
   import type { Component } from "svelte";
   import ClusterChips from "./lib/components/ClusterChips.svelte";
   import DeadCodeView from "./lib/components/DeadCodeView.svelte";
+  import DiffPanel from "./lib/components/DiffPanel.svelte";
   import DetailDrawer from "./lib/components/DetailDrawer.svelte";
   import EmptyState from "./lib/components/EmptyState.svelte";
   import FolderChips from "./lib/components/FolderChips.svelte";
@@ -27,7 +29,7 @@
     filterNodes(snapshot?.nodes ?? [], {
       query: view.query,
       folders: view.folders,
-      ids: clusterNodeIds(snapshot, view.cluster),
+      ids: scopeIds(snapshot, view.mode, view.cluster),
     }),
   );
 
@@ -102,10 +104,24 @@
         <DetailDrawer {snapshot} />
       </div>
     {:else}
-      <EmptyState
-        title="Uncommitted mode arrives in milestone 7"
-        body="It will project your working-tree diff onto the module graph and show everything downstream of it."
-      />
+      <div class="flex min-h-0 flex-1">
+        <aside
+          class="flex w-full min-w-0 flex-col border-r border-base-300 lg:w-[28rem]"
+          aria-label="Diff"
+        >
+          <DiffPanel {snapshot} />
+        </aside>
+
+        <section class="hidden min-w-0 flex-1 lg:flex">
+          {#if GraphCanvas}
+            <GraphCanvas {snapshot} />
+          {:else}
+            <EmptyState title="Loading the graph…" />
+          {/if}
+        </section>
+
+        <DetailDrawer {snapshot} />
+      </div>
     {/if}
   {/if}
 </div>

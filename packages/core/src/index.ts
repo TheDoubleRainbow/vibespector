@@ -13,6 +13,7 @@ import { graphStage } from "./stages/02-graph.js";
 import { frameworkStage } from "./stages/03-framework.js";
 import { symbolsStage } from "./stages/04-symbols.js";
 import { deadCodeStage } from "./stages/05-deadcode.js";
+import { gitStage } from "./stages/06-git.js";
 import { metricsStage } from "./stages/07-metrics.js";
 import { layoutStage } from "./stages/08-layout.js";
 import { deepStage } from "./stages/09-deep.js";
@@ -39,6 +40,7 @@ export const STAGES: readonly Stage[] = [
   frameworkStage,
   symbolsStage,
   deadCodeStage,
+  gitStage,
   metricsStage,
   layoutStage,
   deepStage,

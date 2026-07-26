@@ -36,23 +36,34 @@
     </p>
     <div class="flex flex-wrap items-center gap-1.5">
       {#each clusters as cluster (cluster.id)}
+        <!--
+          `max-w` plus `truncate` rather than letting the label wrap. A cluster
+          spanning two deep directories has a label longer than the chip row,
+          and daisyUI badges do not reflow — the text simply draws over its own
+          border. The full label is on the title, where it is still readable.
+        -->
         <button
           type="button"
-          class="badge badge-sm gap-1 font-mono"
+          class="badge badge-sm h-auto max-w-full gap-1 font-mono"
           class:badge-outline={view.cluster !== cluster.id}
           style={view.cluster === cluster.id
             ? `background-color:${folderColor(cluster.colorIndex ?? 0, 0.35)};border-color:${folderColor(cluster.colorIndex ?? 0)}`
             : undefined}
           aria-pressed={view.cluster === cluster.id}
+          title={cluster.label}
           onclick={() => focusCluster(cluster.id)}
         >
-          {cluster.label}
+          <span class="truncate">{cluster.label}</span>
           {#if spansFolders(cluster.nodes)}
-            <span title="Spans more than one directory" aria-label="spans directories">
+            <span
+              class="shrink-0"
+              title="Spans more than one directory"
+              aria-label="spans directories"
+            >
               ✳
             </span>
           {/if}
-          <span class="opacity-60">{cluster.nodes.length}</span>
+          <span class="shrink-0 opacity-60">{cluster.nodes.length}</span>
         </button>
       {/each}
 
