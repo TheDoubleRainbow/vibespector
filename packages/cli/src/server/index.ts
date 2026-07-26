@@ -3,6 +3,7 @@ import { stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import type { Snapshot } from "@vibespector/schema";
+import { DismissedStore } from "./dismissed.js";
 
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -120,6 +121,11 @@ async function handle(
     return;
   }
 
+  if (pathname === "/api/dismissed") {
+    await handleDismissed(request, response, options);
+    return;
+  }
+
   if (pathname.startsWith("/api/")) {
     send(response, 404, { "content-type": MIME[".json"]! }, `{"error":"not found"}`);
     return;
@@ -138,6 +144,65 @@ async function handle(
     "cache-control": "no-cache",
   });
   createReadStream(file).pipe(response);
+}
+
+/**
+ * Reads and writes the project's dismissed findings.
+ *
+ * The only endpoint in the server that writes anything, and the only reason it
+ * may: a dismissal is a decision about the codebase that has to outlive the
+ * browser tab. Everything else here is a read of a snapshot already in memory.
+ *
+ * Writes are confined to one known filename under the analyzed project root,
+ * so a request body cannot choose where the server puts bytes.
+ */
+async function handleDismissed(
+  request: IncomingMessage,
+  response: ServerResponse,
+  options: ServeOptions,
+): Promise<void> {
+  const store = new DismissedStore(options.snapshot.root);
+
+  if (request.method === "GET") {
+    send(response, 200, { "content-type": MIME[".json"]! }, JSON.stringify(await store.read()));
+    return;
+  }
+
+  if (request.method !== "POST") {
+    send(response, 405, { "content-type": MIME[".json"]! }, `{"error":"use GET or POST"}`);
+    return;
+  }
+
+  let body: { id?: unknown; dismissed?: unknown; note?: unknown };
+  try {
+    body = JSON.parse(await readBody(request)) as typeof body;
+  } catch {
+    send(response, 400, { "content-type": MIME[".json"]! }, `{"error":"invalid JSON"}`);
+    return;
+  }
+
+  if (typeof body.id !== "string" || body.id === "") {
+    send(response, 400, { "content-type": MIME[".json"]! }, `{"error":"id is required"}`);
+    return;
+  }
+
+  const updated = await store.toggle(
+    body.id,
+    body.dismissed !== false,
+    typeof body.note === "string" ? body.note : undefined,
+  );
+
+  send(response, 200, { "content-type": MIME[".json"]! }, JSON.stringify(updated));
+}
+
+/** Bounded so an unbounded POST cannot exhaust memory on a developer's machine. */
+async function readBody(request: IncomingMessage, limit = 64 * 1024): Promise<string> {
+  let body = "";
+  for await (const chunk of request) {
+    body += String(chunk);
+    if (body.length > limit) throw new Error("body too large");
+  }
+  return body;
 }
 
 /**

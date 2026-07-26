@@ -13,6 +13,8 @@ export interface ServeCommandOptions {
   port: number;
   host: string;
   open: boolean;
+  /** Mode the browser opens in. The UI reads its whole view state from the URL. */
+  mode?: "overview" | "dead" | "diff";
 }
 
 /**
@@ -29,11 +31,20 @@ export async function runServe(options: ServeCommandOptions): Promise<void> {
     host: options.host,
   });
 
-  info(`  ${pc.green("➜")} ${pc.bold(server.url)}`);
+  // `--mode` is expressed as a URL rather than as server state, because the UI
+  // already treats the query string as the single source of truth for what you
+  // are looking at. A second channel for the same fact would be one that could
+  // disagree with the address bar.
+  const url =
+    options.mode === undefined || options.mode === "overview"
+      ? server.url
+      : `${server.url}/?mode=${options.mode}`;
+
+  info(`  ${pc.green("➜")} ${pc.bold(url)}`);
   info(pc.dim("  ctrl-c to stop"));
   info("");
 
-  if (options.open) openInBrowser(server.url);
+  if (options.open) openInBrowser(url);
 
   await new Promise<void>((resolveClosed) => {
     const shutdown = (): void => {

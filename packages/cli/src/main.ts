@@ -25,6 +25,10 @@ const PLANNED: Record<string, string> = {
   "no-cache": "milestone 8 (caching)",
 };
 
+/** Modes the UI can open in. Mirrors `MODES` in `apps/ui/src/lib/state/url.ts`. */
+const MODES = ["overview", "dead", "diff"] as const;
+type UiMode = (typeof MODES)[number];
+
 const HELP = `
   ${pc.bold("vibespector")} — understand a React/Next codebase without reading all of it
 
@@ -41,6 +45,7 @@ const HELP = `
     --out <path>     where scan writes its snapshot
     --max-nodes <n>  how many modules the graph draws (default ${DEFAULT_MAX_NODES})
     --deep           run the Python sidecar: clusters, betweenness, cycle cuts
+    --mode <mode>    open the UI in overview, dead or diff
     --no-open        do not open a browser
     --quiet          suppress the terminal report
     --version        print the version
@@ -92,6 +97,12 @@ export async function main(argv: string[]): Promise<number> {
 
   const deep = flags.deep === true;
 
+  const mode = flags.mode;
+  if (mode !== undefined && !(MODES as readonly string[]).includes(mode)) {
+    error(`--mode must be one of ${MODES.join(", ")}, got \`${mode}\`.`);
+    return 1;
+  }
+
   const maxNodes =
     flags["max-nodes"] === undefined ? undefined : Number(flags["max-nodes"]);
   if (maxNodes !== undefined && (!Number.isInteger(maxNodes) || maxNodes < 1)) {
@@ -133,7 +144,13 @@ export async function main(argv: string[]): Promise<number> {
       const snapshot = await readSnapshotFile(
         target ?? (await defaultOut(resolve(process.cwd()))),
       );
-      await runServe({ snapshot, port, host, open: flags["no-open"] !== true });
+      await runServe({
+        snapshot,
+        port,
+        host,
+        open: flags["no-open"] !== true,
+        ...(mode === undefined ? {} : { mode: mode as UiMode }),
+      });
       return 0;
     }
 
@@ -146,7 +163,13 @@ export async function main(argv: string[]): Promise<number> {
         deep,
         quiet,
       });
-      await runServe({ snapshot, port, host, open: flags["no-open"] !== true });
+      await runServe({
+        snapshot,
+        port,
+        host,
+        open: flags["no-open"] !== true,
+        ...(mode === undefined ? {} : { mode: mode as UiMode }),
+      });
       return 0;
     }
   }

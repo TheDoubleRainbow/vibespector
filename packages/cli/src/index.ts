@@ -12,3 +12,9 @@ export {
   type ServeOptions,
   type RunningServer,
 } from "./server/index.js";
+export {
+  DismissedStore,
+  DISMISSED_PATH,
+  type DismissedEntry,
+  type DismissedFile,
+} from "./server/dismissed.js";

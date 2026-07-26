@@ -6,6 +6,7 @@
   import { view, watchHistory } from "./lib/state/view.svelte.js";
   import type { Component } from "svelte";
   import ClusterChips from "./lib/components/ClusterChips.svelte";
+  import DeadCodeView from "./lib/components/DeadCodeView.svelte";
   import DetailDrawer from "./lib/components/DetailDrawer.svelte";
   import EmptyState from "./lib/components/EmptyState.svelte";
   import FolderChips from "./lib/components/FolderChips.svelte";
@@ -94,10 +95,12 @@
         <DetailDrawer {snapshot} />
       </div>
     {:else if view.mode === "dead"}
-      <EmptyState
-        title="Dead-code mode arrives in milestone 6"
-        body="It will list unused files, unused exports and unused dependencies, each with the reason it was flagged — and a dismissal that sticks."
-      />
+      <div class="flex min-h-0 flex-1">
+        <div class="min-w-0 flex-1">
+          <DeadCodeView {snapshot} />
+        </div>
+        <DetailDrawer {snapshot} />
+      </div>
     {:else}
       <EmptyState
         title="Uncommitted mode arrives in milestone 7"

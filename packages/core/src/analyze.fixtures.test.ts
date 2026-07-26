@@ -34,6 +34,12 @@ interface Oracle {
     crossesBoundary?: boolean;
   }>;
   thirdParty?: Record<string, string[]>;
+  issues?: {
+    cycle?: string[][];
+    unusedFiles?: string[];
+    unusedExports?: Array<{ path: string; symbol: string }>;
+    unusedDependencies?: string[];
+  };
   props?: Record<
     string,
     {
@@ -138,6 +144,7 @@ describe.each(FIXTURES)("analyze(%s)", (fixture) => {
       "02-graph",
       "03-framework",
       "04-symbols",
+      "05-deadcode",
       "07-metrics",
       "08-layout",
       "09-deep",
@@ -247,6 +254,63 @@ describe.each(FIXTURES)("analyze(%s)", (fixture) => {
         (edge) => edge.from === wanted.from && edge.to === wanted.to,
       );
       expect(found?.crossesBoundary, `${wanted.from} -> ${wanted.to}`).toBe(true);
+    }
+  });
+
+  it("finds exactly the cycles the oracle describes", async () => {
+    const snapshot = await run;
+    const oracle = await oracleFor;
+
+    const found = snapshot.issues
+      .filter((issue) => issue.type === "cycle")
+      .map((issue) => [...issue.nodes].sort().join(" ↔ "))
+      .sort();
+    const wanted = (oracle.issues?.cycle ?? [])
+      .map((cycle) => [...cycle].sort().join(" ↔ "))
+      .sort();
+
+    expect(found).toEqual(wanted);
+  });
+
+  it("finds exactly the dead code the oracle describes", async () => {
+    const snapshot = await run;
+    const oracle = await oracleFor;
+    const issues = oracle.issues;
+    if (issues === undefined) return;
+
+    const files = snapshot.issues
+      .filter((issue) => issue.type === "unused-file")
+      .map((issue) => issue.nodes[0]!)
+      .sort();
+    expect(files).toEqual([...(issues.unusedFiles ?? [])].sort());
+
+    // Warnings only. Unused *type* exports are reported at `info` and are
+    // deliberately absent from every oracle — see the note on
+    // `reportUnusedExports` and PLAN §6.
+    const exports_ = snapshot.issues
+      .filter((issue) => issue.type === "unused-export" && issue.severity === "warning")
+      .map((issue) => `${issue.nodes[0]}#${issue.symbols[0]}`)
+      .sort();
+    expect(exports_).toEqual(
+      (issues.unusedExports ?? []).map((entry) => `${entry.path}#${entry.symbol}`).sort(),
+    );
+
+    const dependencies = snapshot.issues
+      .filter((issue) => issue.type === "unused-dependency")
+      .map((issue) => issue.symbols[0]!)
+      .sort();
+    expect(dependencies).toEqual([...(issues.unusedDependencies ?? [])].sort());
+  });
+
+  it("gives every finding a reason a human can act on", async () => {
+    const snapshot = await run;
+
+    // `Issue.reason` is required by the schema for exactly this: a dead-code
+    // report that cannot explain itself gets ignored after the first false
+    // positive, and then the whole feature is dead weight.
+    for (const issue of snapshot.issues) {
+      expect(issue.reason.length, issue.id).toBeGreaterThan(20);
+      expect(issue.detectedBy.length, issue.id).toBeGreaterThan(0);
     }
   });
 
