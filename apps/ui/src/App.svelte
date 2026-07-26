@@ -5,6 +5,7 @@
   import { loadSnapshot, snapshotStore } from "./lib/state/snapshot.svelte.js";
   import { view, watchHistory } from "./lib/state/view.svelte.js";
   import type { Component } from "svelte";
+  import DetailDrawer from "./lib/components/DetailDrawer.svelte";
   import EmptyState from "./lib/components/EmptyState.svelte";
   import FolderChips from "./lib/components/FolderChips.svelte";
   import IssueList from "./lib/components/IssueList.svelte";
@@ -83,6 +84,8 @@
             </div>
           {/if}
         </section>
+
+        <DetailDrawer {snapshot} />
       </div>
     {:else if view.mode === "dead"}
       <EmptyState

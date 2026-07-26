@@ -1,4 +1,7 @@
 import type {
+  DetectedFramework,
+  EntryPoint,
+  GitContext,
   GraphEdge,
   GraphNode,
   Group,
@@ -6,7 +9,9 @@ import type {
   Layout,
   ProjectInfo,
 } from "@vibespector/schema";
+import type { FrameworkAdapter, IgnoreRule } from "./adapters/types.js";
 import type { ResolvedAnalyzeOptions } from "./options.js";
+import type { SourceIndex } from "./util/sources.js";
 
 /** The subset of `package.json` the pipeline actually reads. */
 export interface PackageJsonLike {
@@ -49,6 +54,14 @@ export interface WorkspacePackage {
   /** Entry specifier as declared, e.g. `./src/index.ts`. */
   entrySpecifier?: string;
   /**
+   * Manifest field the entry came from.
+   *
+   * Recorded because it is the reason a file is an entry point, and entry-point
+   * reasons are rendered verbatim: "package.json exports of @acme/ui" tells a
+   * reader where to go and change it, where "declared entry" does not.
+   */
+  entryField?: "exports" | "module" | "main";
+  /**
    * Node id the entry resolves to. Filled by `02-graph`, once the file set is
    * known — resolution needs to probe extensions against real files.
    */
@@ -86,6 +99,33 @@ export interface AnalysisContext {
   edges: Map<string, GraphEdge>;
   groups: Map<string, Group>;
   issues: Issue[];
+
+  /**
+   * Parsed source, shared by every stage that needs an AST.
+   *
+   * Created by `03-framework` and reused by `04-symbols`. Undefined before
+   * then, and after a `03-framework` that failed — which is why every consumer
+   * has to cope with its absence rather than assume the stage ran.
+   */
+  sources: SourceIndex | undefined;
+  /** Adapters that claimed the project, most confident first, `generic` last. */
+  adapters: FrameworkAdapter[];
+  /** What the snapshot reports. Excludes `generic`, which is not a framework. */
+  frameworks: DetectedFramework[];
+  /** Files alive by convention rather than by import, keyed by node id. */
+  entryPoints: Map<string, EntryPoint>;
+  /** Adapter-supplied dead-code exclusions, each with a reason for the UI. */
+  deadCodeIgnores: IgnoreRule[];
+  /** Packages the framework loads without any source file importing them. */
+  impliedDependencies: Set<string>;
+  /**
+   * Diff and history, once `06-git` has run.
+   *
+   * Undefined rather than a `none`-mode context when the stage did not run at
+   * all: "git was not consulted" and "this is not a repository" are different
+   * answers and the UI says different things about them.
+   */
+  git: GitContext | undefined;
   /**
    * Node positions, once `08-layout` has run.
    *
@@ -114,6 +154,13 @@ export function createContext(
     edges: new Map(),
     groups: new Map(),
     issues: [],
+    sources: undefined,
+    adapters: [],
+    frameworks: [],
+    entryPoints: new Map(),
+    deadCodeIgnores: [],
+    impliedDependencies: new Set(),
+    git: undefined,
     layout: undefined,
     engines: {},
   };

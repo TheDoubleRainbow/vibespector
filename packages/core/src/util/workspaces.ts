@@ -48,11 +48,13 @@ export async function discoverWorkspaces(
     if (pkg?.name === undefined) continue;
 
     const dir = posix.dirname(id);
-    const entrySpecifier = entrySpecifierOf(pkg);
+    const declared = entrySpecifierOf(pkg);
     packages.push({
       name: pkg.name,
       dir: dir === "." ? "" : dir,
-      ...(entrySpecifier === undefined ? {} : { entrySpecifier }),
+      ...(declared === undefined
+        ? {}
+        : { entrySpecifier: declared.specifier, entryField: declared.field }),
     });
   }
 
@@ -67,11 +69,13 @@ export async function discoverWorkspaces(
  * belongs to specifier resolution rather than to "where does this package
  * start".
  */
-function entrySpecifierOf(pkg: PackageJsonLike): string | undefined {
+function entrySpecifierOf(
+  pkg: PackageJsonLike,
+): { specifier: string; field: "exports" | "module" | "main" } | undefined {
   const fromExports = readDotExport(pkg.exports);
-  if (fromExports !== undefined) return fromExports;
-  if (typeof pkg.module === "string") return pkg.module;
-  if (typeof pkg.main === "string") return pkg.main;
+  if (fromExports !== undefined) return { specifier: fromExports, field: "exports" };
+  if (typeof pkg.module === "string") return { specifier: pkg.module, field: "module" };
+  if (typeof pkg.main === "string") return { specifier: pkg.main, field: "main" };
   return undefined;
 }
 

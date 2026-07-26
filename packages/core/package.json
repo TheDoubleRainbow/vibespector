@@ -23,8 +23,13 @@
   "dependencies": {
     "@vibespector/schema": "workspace:*",
     "elkjs": "^0.12.0",
+    "graphology": "^0.26.0",
+    "graphology-metrics": "^2.4.0",
+    "knip": "^6.29.0",
+    "simple-git": "^3.36.0",
     "skott": "^0.35.11",
     "tinyglobby": "^0.2.17",
+    "ts-morph": "^28.0.0",
     "typescript": "~5.9.3",
     "yaml": "^2.9.0"
   },
