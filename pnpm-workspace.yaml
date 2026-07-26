@@ -1,0 +1,17 @@
+packages:
+  - "packages/*"
+  - "apps/*"
+
+# fixtures/ are deliberately excluded. They are analysis targets, not workspace
+# members — they must never be installed, and their package.json files reference
+# dependencies that are never expected to resolve.
+
+# skott pulls in @parcel/watcher for its own watch mode, which we never use —
+# vibespector's watch mode (M8) is chokidar. Declining its native postinstall
+# build keeps `pnpm install` free of a compiler toolchain requirement.
+allowBuilds:
+  "@parcel/watcher": false
+
+minimumReleaseAgeExclude:
+  - daisyui@5.7.4
+  - svelte@5.56.8

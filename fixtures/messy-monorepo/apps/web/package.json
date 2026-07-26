@@ -1,0 +1,11 @@
+{
+  "name": "@fixture/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/main.ts",
+  "dependencies": {
+    "@fixture/core": "workspace:*",
+    "@fixture/ui": "workspace:*"
+  }
+}

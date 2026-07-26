@@ -1,0 +1,40 @@
+{
+  "name": "vibespector",
+  "version": "0.0.0",
+  "description": "Understand a React/Next codebase without reading all of it.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "vibespector": "./dist/main.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@vibespector/core": "workspace:*",
+    "@vibespector/schema": "workspace:*",
+    "@vibespector/ui": "workspace:*",
+    "picocolors": "^1.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "~5.9.3",
+    "vitest": "^4.1.10"
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "fixture": "messy-monorepo",
+  "description": "pnpm workspace with cross-package imports, barrel files, a real cycle and a fake one. No framework — the generic adapter has to carry this alone.",
+
+  "frameworks": [],
+
+  "fileCount": 8,
+
+  "workspaces": ["packages/ui", "packages/core", "apps/web"],
+
+  "entryPoints": [
+    { "path": "apps/web/src/main.ts", "reason": "package.json main of @fixture/web" },
+    { "path": "packages/ui/src/index.ts", "reason": "package.json exports of @fixture/ui" },
+    { "path": "packages/core/src/index.ts", "reason": "package.json exports of @fixture/core" }
+  ],
+
+  "nodes": {
+    "apps/web/src/main.ts": { "kind": "util", "runtime": "unknown" },
+    "packages/ui/src/index.ts": { "kind": "util", "runtime": "unknown" },
+    "packages/ui/src/Button.ts": { "kind": "util", "runtime": "unknown" },
+    "packages/ui/src/Unused.ts": { "kind": "util", "runtime": "unknown" },
+    "packages/core/src/index.ts": { "kind": "util", "runtime": "unknown" },
+    "packages/core/src/user.ts": { "kind": "util", "runtime": "unknown" },
+    "packages/core/src/audit.ts": { "kind": "util", "runtime": "unknown" },
+    "packages/core/src/policy.ts": { "kind": "util", "runtime": "unknown" }
+  },
+
+  "runtimeNotes": {
+    "all": "No framework adapter claims this project, so nothing can say where a module runs. `unknown` everywhere is correct. Guessing `server` because it is Node-shaped would be inventing information."
+  },
+
+  "edges": [
+    { "from": "apps/web/src/main.ts", "to": "packages/core/src/index.ts", "kind": "import", "specifier": "@fixture/core" },
+    { "from": "apps/web/src/main.ts", "to": "packages/ui/src/index.ts", "kind": "import", "specifier": "@fixture/ui" },
+    { "from": "packages/ui/src/index.ts", "to": "packages/ui/src/Button.ts", "kind": "import" },
+    { "from": "packages/ui/src/index.ts", "to": "packages/ui/src/Unused.ts", "kind": "import" },
+    { "from": "packages/core/src/index.ts", "to": "packages/core/src/user.ts", "kind": "import" },
+    { "from": "packages/core/src/index.ts", "to": "packages/core/src/audit.ts", "kind": "import" },
+    { "from": "packages/core/src/user.ts", "to": "packages/core/src/audit.ts", "kind": "import" },
+    { "from": "packages/core/src/user.ts", "to": "packages/core/src/policy.ts", "kind": "import" },
+    { "from": "packages/core/src/policy.ts", "to": "packages/core/src/user.ts", "kind": "import" },
+    { "from": "packages/core/src/audit.ts", "to": "packages/core/src/user.ts", "kind": "type-only" }
+  ],
+
+  "issues": {
+    "cycle": [["packages/core/src/user.ts", "packages/core/src/policy.ts"]],
+    "unusedFiles": [],
+    "unusedExports": [
+      { "path": "packages/ui/src/Unused.ts", "symbol": "renderBadge" },
+      { "path": "packages/ui/src/index.ts", "symbol": "renderBadge" },
+      { "path": "packages/core/src/audit.ts", "symbol": "describe" },
+      { "path": "packages/core/src/policy.ts", "symbol": "isReserved" }
+    ],
+    "unusedDependencies": []
+  },
+
+  "mustNotFlag": [
+    {
+      "what": "user.ts <-> audit.ts as a cycle",
+      "why": "The return edge is `import type` and disappears at build time. Counting erased edges manufactures cycles that do not exist, and once a cycle report contains fiction nobody reads the real ones."
+    },
+    {
+      "what": "packages/ui/src/Unused.ts as an unused *file*",
+      "why": "The barrel imports it, so it is genuinely reachable. The correct finding is the unused *export* `renderBadge` — file-level and symbol-level deadness disagree here, and the symbol level is the useful one."
+    },
+    {
+      "what": "@fixture/core and @fixture/ui as third-party dependencies",
+      "why": "They are workspace packages. Resolving `workspace:*` specifiers to files inside the repo is what makes a monorepo graph a graph instead of three disconnected islands."
+    }
+  ],
+
+  "openQuestions": [
+    "`renderBadge` is listed twice in unusedExports — once at its declaration and once at the barrel re-export. Whether the UI should collapse those into one finding is a presentation decision, but the analysis should surface both so the user knows there are two lines to delete."
+  ]
+}

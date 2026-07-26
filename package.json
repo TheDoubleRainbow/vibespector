@@ -1,0 +1,24 @@
+{
+  "name": "vibespector-workspace",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Workspace root for vibespector — a codebase comprehension tool for JS/TS projects.",
+  "packageManager": "pnpm@11.17.0",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "build": "pnpm -r build",
+    "test": "node scripts/check-fixtures.mjs && pnpm -r test",
+    "check:fixtures": "node scripts/check-fixtures.mjs",
+    "typecheck": "pnpm -r typecheck",
+    "clean": "node scripts/clean.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "pnpm": "11.17.0",
+    "typescript": "~5.9.3",
+    "vitest": "^4.1.10"
+  }
+}

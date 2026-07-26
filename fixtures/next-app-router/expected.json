@@ -1,0 +1,140 @@
+{
+  "fixture": "next-app-router",
+  "description": "Next 15 App Router with src/, path aliases, and a client/server split. Hand-written oracle for the core test suite.",
+
+  "frameworks": [
+    { "id": "next", "minConfidence": 0.9 },
+    { "id": "react", "minConfidence": 0.5 }
+  ],
+
+  "fileCount": 18,
+
+  "entryPoints": [
+    { "path": "src/app/layout.tsx", "reason": "App Router root layout" },
+    { "path": "src/app/page.tsx", "reason": "App Router page" },
+    { "path": "src/app/dashboard/page.tsx", "reason": "App Router page" },
+    { "path": "src/app/dashboard/loading.tsx", "reason": "App Router loading UI" },
+    { "path": "src/app/api/health/route.ts", "reason": "App Router route handler" },
+    { "path": "src/middleware.ts", "reason": "Next middleware" },
+    { "path": "next.config.mjs", "reason": "Next configuration" }
+  ],
+
+  "nodes": {
+    "next.config.mjs": { "kind": "config", "runtime": "server" },
+    "src/app/layout.tsx": { "kind": "layout", "runtime": "server" },
+    "src/app/page.tsx": { "kind": "page", "runtime": "server" },
+    "src/app/dashboard/page.tsx": { "kind": "page", "runtime": "server" },
+    "src/app/dashboard/loading.tsx": { "kind": "layout", "runtime": "server" },
+    "src/app/api/health/route.ts": { "kind": "api-route", "runtime": "server" },
+    "src/app/actions.ts": { "kind": "server-action", "runtime": "server" },
+    "src/middleware.ts": { "kind": "middleware", "runtime": "server" },
+    "src/components/Button.tsx": { "kind": "component", "runtime": "client" },
+    "src/components/Card.tsx": { "kind": "component", "runtime": "server" },
+    "src/components/HeavyChart.tsx": { "kind": "component", "runtime": "client" },
+    "src/components/IconButton.tsx": { "kind": "component", "runtime": "client" },
+    "src/components/Orphan.tsx": { "kind": "component", "runtime": "unknown" },
+    "src/hooks/useCounter.ts": { "kind": "hook", "runtime": "client" },
+    "src/lib/format.ts": { "kind": "util", "runtime": "server" },
+    "src/lib/cycle-a.ts": { "kind": "util", "runtime": "server" },
+    "src/lib/cycle-b.ts": { "kind": "util", "runtime": "server" },
+    "src/types/user.ts": { "kind": "type", "runtime": "unknown" }
+  },
+
+  "runtimeNotes": {
+    "src/components/Orphan.tsx": "Unreachable, so it belongs to neither graph. `unknown` is the honest answer; defaulting it to `server` would invent a fact.",
+    "src/types/user.ts": "Reached only by `import type` edges. The module is erased at build time, so it has no runtime at all."
+  },
+
+  "edges": [
+    { "from": "src/app/page.tsx", "to": "src/components/Card.tsx", "kind": "import" },
+    { "from": "src/app/page.tsx", "to": "src/lib/cycle-a.ts", "kind": "import" },
+    { "from": "src/app/page.tsx", "to": "src/types/user.ts", "kind": "type-only" },
+    { "from": "src/app/dashboard/page.tsx", "to": "src/components/Button.tsx", "kind": "import" },
+    { "from": "src/app/dashboard/page.tsx", "to": "src/components/IconButton.tsx", "kind": "import" },
+    { "from": "src/app/dashboard/page.tsx", "to": "src/lib/format.ts", "kind": "import" },
+    { "from": "src/app/dashboard/page.tsx", "to": "src/components/HeavyChart.tsx", "kind": "dynamic-import" },
+    { "from": "src/components/Button.tsx", "to": "src/app/actions.ts", "kind": "server-action", "crossesBoundary": true },
+    { "from": "src/components/Button.tsx", "to": "src/hooks/useCounter.ts", "kind": "import" },
+    { "from": "src/components/IconButton.tsx", "to": "src/components/Button.tsx", "kind": "import" },
+    { "from": "src/app/actions.ts", "to": "src/types/user.ts", "kind": "type-only" },
+    { "from": "src/lib/cycle-a.ts", "to": "src/lib/cycle-b.ts", "kind": "import" },
+    { "from": "src/lib/cycle-b.ts", "to": "src/lib/cycle-a.ts", "kind": "import" }
+  ],
+
+  "thirdParty": {
+    "src/app/layout.tsx": ["react"],
+    "src/middleware.ts": ["next/server"],
+    "src/hooks/useCounter.ts": ["react"],
+    "src/components/IconButton.tsx": ["react"],
+    "src/lib/format.ts": ["date-fns"]
+  },
+
+  "issues": {
+    "cycle": [["src/lib/cycle-a.ts", "src/lib/cycle-b.ts"]],
+    "unusedFiles": ["src/components/Orphan.tsx"],
+    "unusedExports": [
+      { "path": "src/lib/format.ts", "symbol": "formatBytes" },
+      { "path": "src/lib/format.ts", "symbol": "formatDate" },
+      { "path": "src/app/actions.ts", "symbol": "deleteUser" }
+    ],
+    "unusedDependencies": ["lodash-es"]
+  },
+
+  "props": {
+    "src/components/Button.tsx": {
+      "symbol": "Button",
+      "resolution": "full",
+      "props": [
+        { "name": "label", "optional": false, "doc": "Text rendered inside the button." },
+        { "name": "variant", "optional": true, "defaultValue": "\"primary\"" },
+        { "name": "disabled", "optional": true, "defaultValue": "false" },
+        { "name": "onPress", "optional": true }
+      ]
+    },
+    "src/components/Card.tsx": {
+      "symbol": "Card",
+      "resolution": "full",
+      "doc": "A titled content box.",
+      "props": [
+        { "name": "title", "optional": false },
+        { "name": "body", "optional": false },
+        { "name": "footer", "optional": true }
+      ]
+    },
+    "src/components/IconButton.tsx": {
+      "symbol": "IconButton",
+      "resolution": "unresolved",
+      "props": [],
+      "why": "Props derive from `ComponentProps<typeof Button>`. Listing only `icon` would misrepresent the component's surface as one prop wide."
+    },
+    "src/components/HeavyChart.tsx": {
+      "symbol": "HeavyChart",
+      "resolution": "full",
+      "props": [{ "name": "points", "optional": false }]
+    }
+  },
+
+  "mustNotFlag": [
+    {
+      "what": "src/app/layout.tsx, src/app/**/page.tsx, loading.tsx, route.ts, src/middleware.ts",
+      "why": "Zero importers by design — Next resolves them by filename. Flagging convention files is the failure that makes a dead-code tool untrustworthy."
+    },
+    {
+      "what": "src/components/HeavyChart.tsx",
+      "why": "Only reachable through `await import()`. A reachability pass that ignores dynamic imports calls this dead."
+    },
+    {
+      "what": "react-dom",
+      "why": "Declared but never imported in source. It is required by next at runtime, so dependency analysis needs a framework-implied allowlist."
+    },
+    {
+      "what": "src/lib/cycle-a.ts",
+      "why": "Cyclic but alive. Cycle detection must not imply deadness, and reachability must not be confused by the back edge."
+    }
+  ],
+
+  "openQuestions": [
+    "Unused *type* exports (`UserRole`, `ButtonProps`, `CardProps`) are deliberately absent from `unusedExports`. Exported types co-located with a used component are idiomatic public API, and flagging them by default produces more noise than value. Revisit when the dead-code stage lands and decide whether they deserve a separate, lower-severity issue type.",
+    "`next.config.mjs` is asserted as a node on the assumption skott includes it in cwd mode. If it does not, the fix is to decide deliberately whether config files belong in the graph — not to quietly drop the assertion."
+  ]
+}

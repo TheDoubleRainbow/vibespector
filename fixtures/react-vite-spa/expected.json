@@ -1,0 +1,70 @@
+{
+  "fixture": "react-vite-spa",
+  "description": "Plain React + Vite SPA. No framework conventions to lean on — the entrypoint is only discoverable from index.html.",
+
+  "frameworks": [{ "id": "react", "minConfidence": 0.8 }],
+
+  "fileCount": 7,
+
+  "entryPoints": [
+    { "path": "src/main.tsx", "reason": "Referenced by <script type=\"module\"> in index.html" },
+    { "path": "vite.config.ts", "reason": "Vite configuration" }
+  ],
+
+  "nodes": {
+    "vite.config.ts": { "kind": "config", "runtime": "server" },
+    "src/main.tsx": { "kind": "component", "runtime": "client" },
+    "src/App.tsx": { "kind": "component", "runtime": "client" },
+    "src/components/Widget.tsx": { "kind": "component", "runtime": "client" },
+    "src/components/Legacy.tsx": { "kind": "component", "runtime": "unknown" },
+    "src/hooks/useToggle.ts": { "kind": "hook", "runtime": "client" },
+    "src/utils/math.ts": { "kind": "util", "runtime": "client" }
+  },
+
+  "edges": [
+    { "from": "src/main.tsx", "to": "src/App.tsx", "kind": "import" },
+    { "from": "src/App.tsx", "to": "src/components/Widget.tsx", "kind": "import" },
+    { "from": "src/App.tsx", "to": "src/hooks/useToggle.ts", "kind": "import" },
+    { "from": "src/App.tsx", "to": "src/utils/math.ts", "kind": "import" }
+  ],
+
+  "aliases": {
+    "~": "src",
+    "declaredIn": ["tsconfig.json#compilerOptions.paths", "vite.config.ts#resolve.alias"]
+  },
+
+  "issues": {
+    "cycle": [],
+    "unusedFiles": ["src/components/Legacy.tsx"],
+    "unusedExports": [{ "path": "src/utils/math.ts", "symbol": "lerp" }],
+    "unusedDependencies": []
+  },
+
+  "props": {
+    "src/components/Widget.tsx": {
+      "symbol": "Widget",
+      "resolution": "full",
+      "props": [
+        { "name": "value", "optional": false, "doc": "Numeric value to display." },
+        { "name": "label", "optional": false, "doc": "Caption shown above the value." },
+        { "name": "compact", "optional": true, "defaultValue": "false" }
+      ],
+      "why": "Props come from the `FC<WidgetProps>` type argument, not a parameter annotation. Extraction that only reads the destructured parameter type gets nothing here."
+    }
+  },
+
+  "mustNotFlag": [
+    {
+      "what": "src/main.tsx",
+      "why": "Zero importers. Its only reference is a <script src> in index.html, which is not part of the module graph. This is the plain-Vite equivalent of Next's convention files, and it is the same failure mode."
+    },
+    {
+      "what": "react-dom",
+      "why": "Imported as `react-dom/client`, a subpath. Dependency matching has to normalise subpaths back to the package name."
+    }
+  ],
+
+  "openQuestions": [
+    "The `~` alias is declared twice — in tsconfig paths and in vite.config.ts. Real projects drift between the two. v1 reads tsconfig only; a vite-only alias would fail to resolve, which should surface as an `unresolved-import` issue rather than a silently missing edge."
+  ]
+}

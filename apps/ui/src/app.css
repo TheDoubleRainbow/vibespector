@@ -1,0 +1,73 @@
+@import "tailwindcss";
+@plugin "daisyui";
+
+/**
+ * One theme, dark, tuned for reading a lot of monospace paths at once.
+ *
+ * A codebase map is looked at for long stretches, so the base is a low-chroma
+ * near-black rather than pure black — the contrast of white-on-#000 is what
+ * makes long sessions tiring. Accents stay desaturated so that later
+ * milestones can spend saturation on meaning (node kind, client/server split)
+ * rather than on chrome.
+ */
+@plugin "daisyui/theme" {
+  name: "vibespector";
+  default: true;
+  prefersdark: true;
+  color-scheme: dark;
+
+  --color-base-100: oklch(19% 0.012 265);
+  --color-base-200: oklch(23% 0.014 265);
+  --color-base-300: oklch(28% 0.016 265);
+  --color-base-content: oklch(90% 0.012 265);
+
+  --color-primary: oklch(72% 0.13 215);
+  --color-primary-content: oklch(16% 0.02 215);
+  --color-secondary: oklch(70% 0.12 300);
+  --color-secondary-content: oklch(16% 0.02 300);
+  --color-accent: oklch(76% 0.13 165);
+  --color-accent-content: oklch(16% 0.02 165);
+  --color-neutral: oklch(30% 0.014 265);
+  --color-neutral-content: oklch(88% 0.012 265);
+
+  --color-info: oklch(72% 0.11 235);
+  --color-info-content: oklch(16% 0.02 235);
+  --color-success: oklch(74% 0.13 150);
+  --color-success-content: oklch(16% 0.02 150);
+  --color-warning: oklch(80% 0.13 85);
+  --color-warning-content: oklch(18% 0.02 85);
+  --color-error: oklch(68% 0.17 22);
+  --color-error-content: oklch(16% 0.02 22);
+
+  --radius-selector: 0.4rem;
+  --radius-field: 0.4rem;
+  --radius-box: 0.6rem;
+  --border: 1px;
+}
+
+@theme {
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Fira Code", Menlo, monospace;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  overscroll-behavior: none;
+}
+
+/* Every filter and mode change is a jump between two states, not a transition
+   between them. Motion belongs to the graph in M3, under GSAP's control, and
+   nowhere else — competing sources of animation are what make a graph UI feel
+   unpredictable. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "name": "@vibespector/core",
+  "version": "0.0.0",
+  "description": "vibespector's analysis engine — turns a project directory into a Snapshot.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@vibespector/schema": "workspace:*",
+    "elkjs": "^0.12.0",
+    "skott": "^0.35.11",
+    "tinyglobby": "^0.2.17",
+    "typescript": "~5.9.3",
+    "yaml": "^2.9.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "vitest": "^4.1.10"
+  }
+}

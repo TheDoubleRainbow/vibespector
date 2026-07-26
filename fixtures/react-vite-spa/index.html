@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Fixture SPA</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <!-- The only reference to main.tsx in the whole project. Nothing in the
+         module graph imports it, so entrypoint detection has to read this. -->
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

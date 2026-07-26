@@ -1,0 +1,19 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# vibespector's own output when run against a project
+.vibespector/
+
+# python sidecar
+py/.venv/
+__pycache__/
+*.pyc
+
+# editors / os
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
