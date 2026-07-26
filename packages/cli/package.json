@@ -28,6 +28,7 @@
   },
   "dependencies": {
     "@vibespector/core": "workspace:*",
+    "@vibespector/py-bridge": "workspace:*",
     "@vibespector/schema": "workspace:*",
     "@vibespector/ui": "workspace:*",
     "picocolors": "^1.1.1"

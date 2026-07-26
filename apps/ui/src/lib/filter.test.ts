@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { GraphNode, Snapshot } from "@vibespector/schema";
 import { createNodeId, extOf, folderOf, nameOf, parseSnapshot } from "@vibespector/schema";
 import { minimalSnapshotInput } from "@vibespector/schema/testing";
-import { deriveChips, filterNodes, isWithin } from "./filter.js";
+import { clusterNodeIds, deriveChips, filterNodes, isWithin } from "./filter.js";
 
 function node(path: string): GraphNode {
   return {
@@ -156,5 +156,68 @@ describe("deriveChips", () => {
     }));
 
     expect(deriveChips(snapshotWith(groups), 6)).toHaveLength(6);
+  });
+});
+
+describe("clusterNodeIds", () => {
+  it("returns the members of the focused cluster", () => {
+    const ids = clusterNodeIds(
+      snapshotWith([
+        {
+          id: "cluster:cluster:0",
+          label: "src/lib + src/app",
+          kind: "cluster",
+          nodes: ["src/lib/a.ts", "src/app/page.tsx"],
+        },
+      ]),
+      "cluster:cluster:0",
+    );
+
+    expect([...(ids ?? [])].sort()).toEqual(["src/app/page.tsx", "src/lib/a.ts"]);
+  });
+
+  it("means no filter when nothing is focused", () => {
+    expect(clusterNodeIds(snapshotWith([]), null)).toBeUndefined();
+  });
+
+  it("widens back to everything for a cluster the snapshot does not have", () => {
+    // A `?cl=` left over in a shared URL, opened against a scan that ran
+    // without `--deep`. An empty set here would blank the whole view.
+    expect(clusterNodeIds(snapshotWith([]), "cluster:cluster:7")).toBeUndefined();
+  });
+
+  it("does not match a folder group that shares the id shape", () => {
+    expect(
+      clusterNodeIds(
+        snapshotWith([
+          { id: "folder:src", label: "src", kind: "folder", nodes: ["src/a.ts"] },
+        ]),
+        "folder:src",
+      ),
+    ).toBeUndefined();
+  });
+});
+
+describe("filterNodes with an id set", () => {
+  it("keeps only the listed nodes, whatever folder they live in", () => {
+    // The whole point of a cluster: `src/lib` and `src/app` in one filter,
+    // which no folder chip can express.
+    const ids = new Set(["src/app/page.tsx", "src/lib/format.ts"]);
+    expect(
+      filterNodes(NODES, { query: "", folders: [], ids }).map((node) => node.id),
+    ).toEqual(["src/app/page.tsx", "src/lib/format.ts"]);
+  });
+
+  it("intersects with the search box rather than replacing it", () => {
+    const ids = new Set(["src/app/page.tsx", "src/lib/format.ts"]);
+    expect(
+      filterNodes(NODES, { query: "format", folders: [], ids }).map((node) => node.id),
+    ).toEqual(["src/lib/format.ts"]);
+  });
+
+  it("treats an absent id set as everything", () => {
+    expect(filterNodes(NODES, { query: "", folders: [], ids: undefined })).toHaveLength(
+      NODES.length,
+    );
   });
 });

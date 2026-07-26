@@ -26,7 +26,6 @@ afterEach(() => {
 describe("flags that are documented but not built yet", () => {
   it.each([
     ["--watch", "milestone 8"],
-    ["--deep", "milestone 5"],
     ["--no-cache", "milestone 8"],
   ])("rejects %s and names the milestone it arrives in", async (flag, milestone) => {
     const stderr = captureStderr();
@@ -39,17 +38,6 @@ describe("flags that are documented but not built yet", () => {
     expect(stderr.lines()).toContain(milestone);
   });
 
-  it.each([
-    ["--mode", "dead"],
-    ["--since", "main"],
-  ])("rejects %s, which takes a value", async (flag, value) => {
-    const stderr = captureStderr();
-    const code = await main([flag, value]);
-    stderr.restore();
-
-    expect(code).toBe(1);
-    expect(stderr.lines()).toContain("not implemented yet");
-  });
 });
 
 describe("argument handling", () => {
@@ -129,6 +117,36 @@ describe("scan", () => {
     const snapshot = parseSnapshot(JSON.parse(await readFile(out, "utf8")));
     expect(snapshot.stats.fileCount).toBe(7);
     expect(Object.keys(snapshot.layout?.nodes ?? {})).toHaveLength(7);
+  });
+
+  it("accepts --deep, and degrades to a valid snapshot without the sidecar", async () => {
+    // The contract the whole sidecar design rests on: `--deep` is an
+    // improvement on a snapshot that is already complete, so a machine with no
+    // python must still produce one — and say in the stage report why the
+    // deep pass did not run rather than failing the scan.
+    const out = join(await mkdtemp(join(tmpdir(), "vibespector-deep-")), "snapshot.json");
+
+    const stderr = captureStderr();
+    const code = await main([
+      "scan",
+      join(repoRoot, "fixtures", "react-vite-spa"),
+      "--out",
+      out,
+      "--deep",
+      "--quiet",
+    ]);
+    stderr.restore();
+
+    expect(code).toBe(0);
+
+    const { parseSnapshot } = await import("@vibespector/schema");
+    const snapshot = parseSnapshot(JSON.parse(await readFile(out, "utf8")));
+    expect(snapshot.stats.fileCount).toBe(7);
+
+    const deep = snapshot.stages.find((stage) => stage.stage === "09-deep");
+    expect(deep?.ok).toBe(true);
+    // Either it ran, or it explained itself. Never a failure, and never silence.
+    expect(deep?.skipped === true ? deep.note : "ran").toBeTruthy();
   });
 
   it("draws only --max-nodes modules while still analyzing them all", async () => {

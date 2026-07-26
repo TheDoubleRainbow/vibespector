@@ -21,12 +21,13 @@ type Command = (typeof COMMANDS)[number];
  * output and they did not.
  */
 const PLANNED: Record<string, string> = {
-  mode: "milestone 6 (dead code) and 7 (diff)",
-  since: "milestone 7 (diff mode)",
-  deep: "milestone 5 (python sidecar)",
   watch: "milestone 8 (watch mode)",
   "no-cache": "milestone 8 (caching)",
 };
+
+/** Modes the UI can open in. Mirrors `MODES` in `apps/ui/src/lib/state/url.ts`. */
+const MODES = ["overview", "dead", "diff"] as const;
+type UiMode = (typeof MODES)[number];
 
 const HELP = `
   ${pc.bold("vibespector")} — understand a React/Next codebase without reading all of it
@@ -43,6 +44,10 @@ const HELP = `
     --host <host>    interface to bind (default 127.0.0.1)
     --out <path>     where scan writes its snapshot
     --max-nodes <n>  how many modules the graph draws (default ${DEFAULT_MAX_NODES})
+    --deep           run the Python sidecar: clusters, betweenness, cycle cuts
+    --mode <mode>    open the UI in overview, dead or diff
+    --since <ref>    diff against a ref instead of the working tree
+    --ignore <glob>  exclude paths from analysis (repeatable)
     --no-open        do not open a browser
     --quiet          suppress the terminal report
     --version        print the version
@@ -92,6 +97,21 @@ export async function main(argv: string[]): Promise<number> {
   const host = flags.host ?? "127.0.0.1";
   const quiet = flags.quiet === true;
 
+  const deep = flags.deep === true;
+
+  const since = flags.since;
+  const ignore = flags.ignore;
+
+  if (flags.mode !== undefined && !(MODES as readonly string[]).includes(flags.mode)) {
+    error(`--mode must be one of ${MODES.join(", ")}, got \`${flags.mode}\`.`);
+    return 1;
+  }
+
+  // Asking for a diff and then landing on the overview would be answering a
+  // different question from the one that was asked. An explicit `--mode` still
+  // wins, because someone who names both means it.
+  const mode = flags.mode ?? (since === undefined ? undefined : "diff");
+
   const maxNodes =
     flags["max-nodes"] === undefined ? undefined : Number(flags["max-nodes"]);
   if (maxNodes !== undefined && (!Number.isInteger(maxNodes) || maxNodes < 1)) {
@@ -110,6 +130,9 @@ export async function main(argv: string[]): Promise<number> {
       const snapshot = await runScan({
         dir: resolve(target ?? process.cwd()),
         maxNodes,
+        deep,
+        since,
+        ignore,
         quiet: true,
       });
       process.stdout.write(`${JSON.stringify(snapshot)}\n`);
@@ -118,7 +141,15 @@ export async function main(argv: string[]): Promise<number> {
 
     case "scan": {
       const dir = resolve(target ?? process.cwd());
-      await runScan({ dir, out: flags.out ?? (await defaultOut(dir)), maxNodes, quiet });
+      await runScan({
+        dir,
+        out: flags.out ?? (await defaultOut(dir)),
+        maxNodes,
+        deep,
+        since,
+        ignore,
+        quiet,
+      });
       return 0;
     }
 
@@ -126,7 +157,13 @@ export async function main(argv: string[]): Promise<number> {
       const snapshot = await readSnapshotFile(
         target ?? (await defaultOut(resolve(process.cwd()))),
       );
-      await runServe({ snapshot, port, host, open: flags["no-open"] !== true });
+      await runServe({
+        snapshot,
+        port,
+        host,
+        open: flags["no-open"] !== true,
+        ...(mode === undefined ? {} : { mode: mode as UiMode }),
+      });
       return 0;
     }
 
@@ -136,9 +173,18 @@ export async function main(argv: string[]): Promise<number> {
         dir,
         out: flags.out ?? (await defaultOut(dir)),
         maxNodes,
+        deep,
+        since,
+        ignore,
         quiet,
       });
-      await runServe({ snapshot, port, host, open: flags["no-open"] !== true });
+      await runServe({
+        snapshot,
+        port,
+        host,
+        open: flags["no-open"] !== true,
+        ...(mode === undefined ? {} : { mode: mode as UiMode }),
+      });
       return 0;
     }
   }
@@ -155,6 +201,7 @@ const CONFIG = {
     quiet: { type: "boolean" },
     "no-open": { type: "boolean" },
     "max-nodes": { type: "string" },
+    ignore: { type: "string", multiple: true },
     // Declared so they fail with an explanation rather than "unknown option".
     mode: { type: "string" },
     since: { type: "string" },

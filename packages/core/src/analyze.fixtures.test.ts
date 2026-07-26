@@ -2,32 +2,54 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { EdgeKind, Snapshot } from "@vibespector/schema";
+import type {
+  EdgeKind,
+  NodeKind,
+  PropsResolution,
+  RuntimeEnv,
+  Snapshot,
+} from "@vibespector/schema";
 import { analyze } from "./index.js";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
+interface OracleProp {
+  name: string;
+  optional: boolean;
+  defaultValue?: string;
+  doc?: string;
+}
+
 interface Oracle {
   fileCount: number;
   workspaces?: string[];
-  nodes: Record<string, unknown>;
-  edges: Array<{ from: string; to: string; kind: EdgeKind; specifier?: string }>;
+  frameworks?: Array<{ id: string; minConfidence: number }>;
+  entryPoints?: Array<{ path: string; reason: string }>;
+  nodes: Record<string, { kind: NodeKind; runtime: RuntimeEnv }>;
+  edges: Array<{
+    from: string;
+    to: string;
+    kind: EdgeKind;
+    specifier?: string;
+    crossesBoundary?: boolean;
+  }>;
   thirdParty?: Record<string, string[]>;
+  issues?: {
+    cycle?: string[][];
+    unusedFiles?: string[];
+    unusedExports?: Array<{ path: string; symbol: string }>;
+    unusedDependencies?: string[];
+  };
+  props?: Record<
+    string,
+    {
+      symbol: string;
+      resolution: PropsResolution;
+      doc?: string;
+      props: OracleProp[];
+    }
+  >;
 }
-
-/**
- * Edge kinds no stage in milestone 1 can produce.
- *
- * `server-action` is a Next-adapter finding: recognising that a `'use server'`
- * module imported from a `'use client'` module is an RPC rather than a bundle
- * dependency needs directive analysis, which lands in M4. Until then the honest
- * output is a plain import, and this map says so out loud rather than the test
- * quietly accepting any kind it is given.
- */
-const PRE_ADAPTER_KIND: Partial<Record<EdgeKind, EdgeKind>> = {
-  "server-action": "import",
-  framework: "import",
-};
 
 async function loadOracle(fixture: string): Promise<Oracle> {
   const path = resolve(repoRoot, "fixtures", fixture, "expected.json");
@@ -74,8 +96,7 @@ describe.each(FIXTURES)("analyze(%s)", (fixture) => {
 
     for (const edge of oracle.edges) {
       const pair = `${edge.from} -> ${edge.to}`;
-      const expected = PRE_ADAPTER_KIND[edge.kind] ?? edge.kind;
-      expect(byPair.get(pair), pair).toBe(expected);
+      expect(byPair.get(pair), pair).toBe(edge.kind);
     }
   });
 
@@ -121,12 +142,24 @@ describe.each(FIXTURES)("analyze(%s)", (fixture) => {
     expect(snapshot.stages.map((stage) => stage.stage)).toEqual([
       "01-discover",
       "02-graph",
+      "03-framework",
+      "04-symbols",
+      "05-deadcode",
+      "06-git",
+      "07-metrics",
       "08-layout",
+      "09-deep",
     ]);
     for (const stage of snapshot.stages) {
       expect(stage.error, `${stage.stage}: ${stage.error?.message}`).toBeUndefined();
       expect(stage.ok).toBe(true);
     }
+
+    // `09-deep` is opt-in, so a default scan must record it as deliberately
+    // skipped rather than failed — and say how to turn it on.
+    const deep = snapshot.stages.find((stage) => stage.stage === "09-deep");
+    expect(deep?.skipped).toBe(true);
+    expect(deep?.note).toContain("--deep");
   });
 
   it("positions every node", async () => {
@@ -162,6 +195,163 @@ describe.each(FIXTURES)("analyze(%s)", (fixture) => {
         .flatMap((group) => group.nodes),
     );
     expect([...grouped].sort()).toEqual(snapshot.nodes.map((node) => node.id).sort());
+  });
+
+  it("detects the frameworks the oracle names, and no others", async () => {
+    const snapshot = await run;
+    const oracle = await oracleFor;
+
+    for (const wanted of oracle.frameworks ?? []) {
+      const found = snapshot.frameworks.find((entry) => entry.id === wanted.id);
+      expect(found, wanted.id).toBeDefined();
+      expect(found?.confidence, wanted.id).toBeGreaterThanOrEqual(wanted.minConfidence);
+    }
+
+    expect(snapshot.frameworks.map((entry) => entry.id).sort()).toEqual(
+      (oracle.frameworks ?? []).map((entry) => entry.id).sort(),
+    );
+  });
+
+  it("classifies every node's kind and runtime", async () => {
+    const snapshot = await run;
+    const oracle = await oracleFor;
+
+    for (const [path, wanted] of Object.entries(oracle.nodes)) {
+      const node = snapshot.nodes.find((candidate) => candidate.id === path);
+      expect(node, path).toBeDefined();
+      expect(node?.kind, `${path} kind`).toBe(wanted.kind);
+      expect(node?.runtime, `${path} runtime`).toBe(wanted.runtime);
+    }
+  });
+
+  it("finds exactly the entry points the oracle describes, with its reasons", async () => {
+    const snapshot = await run;
+    const oracle = await oracleFor;
+
+    const found = new Map(
+      snapshot.nodes
+        .filter((node) => node.entryPoint !== undefined)
+        .map((node) => [node.id, node.entryPoint!.reason]),
+    );
+
+    // Both directions are asserted. A missing entry point is a file about to be
+    // called dead when it is the thing booting the application; an extra one is
+    // a file that can never be reported dead however dead it is.
+    for (const wanted of oracle.entryPoints ?? []) {
+      expect(found.get(wanted.path), wanted.path).toBe(wanted.reason);
+    }
+    expect([...found.keys()].sort()).toEqual(
+      (oracle.entryPoints ?? []).map((entry) => entry.path).sort(),
+    );
+  });
+
+  it("marks the edges that cross the client/server boundary", async () => {
+    const snapshot = await run;
+    const oracle = await oracleFor;
+
+    for (const wanted of oracle.edges) {
+      if (wanted.crossesBoundary !== true) continue;
+      const found = snapshot.edges.find(
+        (edge) => edge.from === wanted.from && edge.to === wanted.to,
+      );
+      expect(found?.crossesBoundary, `${wanted.from} -> ${wanted.to}`).toBe(true);
+    }
+  });
+
+  it("finds exactly the cycles the oracle describes", async () => {
+    const snapshot = await run;
+    const oracle = await oracleFor;
+
+    const found = snapshot.issues
+      .filter((issue) => issue.type === "cycle")
+      .map((issue) => [...issue.nodes].sort().join(" ↔ "))
+      .sort();
+    const wanted = (oracle.issues?.cycle ?? [])
+      .map((cycle) => [...cycle].sort().join(" ↔ "))
+      .sort();
+
+    expect(found).toEqual(wanted);
+  });
+
+  it("finds exactly the dead code the oracle describes", async () => {
+    const snapshot = await run;
+    const oracle = await oracleFor;
+    const issues = oracle.issues;
+    if (issues === undefined) return;
+
+    const files = snapshot.issues
+      .filter((issue) => issue.type === "unused-file")
+      .map((issue) => issue.nodes[0]!)
+      .sort();
+    expect(files).toEqual([...(issues.unusedFiles ?? [])].sort());
+
+    // Warnings only. Unused *type* exports are reported at `info` and are
+    // deliberately absent from every oracle — see the note on
+    // `reportUnusedExports` and PLAN §6.
+    const exports_ = snapshot.issues
+      .filter((issue) => issue.type === "unused-export" && issue.severity === "warning")
+      .map((issue) => `${issue.nodes[0]}#${issue.symbols[0]}`)
+      .sort();
+    expect(exports_).toEqual(
+      (issues.unusedExports ?? []).map((entry) => `${entry.path}#${entry.symbol}`).sort(),
+    );
+
+    const dependencies = snapshot.issues
+      .filter((issue) => issue.type === "unused-dependency")
+      .map((issue) => issue.symbols[0]!)
+      .sort();
+    expect(dependencies).toEqual([...(issues.unusedDependencies ?? [])].sort());
+  });
+
+  it("gives every finding a reason a human can act on", async () => {
+    const snapshot = await run;
+
+    // `Issue.reason` is required by the schema for exactly this: a dead-code
+    // report that cannot explain itself gets ignored after the first false
+    // positive, and then the whole feature is dead weight.
+    for (const issue of snapshot.issues) {
+      expect(issue.reason.length, issue.id).toBeGreaterThan(20);
+      expect(issue.detectedBy.length, issue.id).toBeGreaterThan(0);
+    }
+  });
+
+  it("extracts props exactly as the oracle describes them", async () => {
+    const snapshot = await run;
+    const oracle = await oracleFor;
+
+    for (const [path, wanted] of Object.entries(oracle.props ?? {})) {
+      const node = snapshot.nodes.find((candidate) => candidate.id === path);
+      const symbol = node?.symbols?.find((entry) => entry.name === wanted.symbol);
+      expect(symbol, `${path}#${wanted.symbol}`).toBeDefined();
+
+      expect(symbol?.propsResolution, `${path}#${wanted.symbol} resolution`).toBe(
+        wanted.resolution,
+      );
+      expect(
+        (symbol?.props ?? []).map((prop) => prop.name),
+        `${path}#${wanted.symbol} prop names`,
+      ).toEqual(wanted.props.map((prop) => prop.name));
+
+      for (const wantedProp of wanted.props) {
+        const prop = symbol?.props?.find((entry) => entry.name === wantedProp.name);
+        const label = `${path}#${wanted.symbol}.${wantedProp.name}`;
+        expect(prop?.optional, `${label} optional`).toBe(wantedProp.optional);
+        if (wantedProp.defaultValue !== undefined) {
+          expect(prop?.defaultValue, `${label} default`).toBe(wantedProp.defaultValue);
+        }
+        if (wantedProp.doc !== undefined) {
+          expect(prop?.doc, `${label} doc`).toBe(wantedProp.doc);
+        }
+      }
+
+      if (wanted.doc !== undefined) {
+        // The oracle records the summary sentence; the snapshot keeps the whole
+        // JSDoc block, because the detail drawer has room for the rest of it.
+        expect(symbol?.doc?.split("\n\n")[0], `${path}#${wanted.symbol} doc`).toBe(
+          wanted.doc,
+        );
+      }
+    }
   });
 });
 

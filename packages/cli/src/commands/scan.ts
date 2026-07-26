@@ -14,6 +14,12 @@ export interface ScanOptions {
   out?: string | undefined;
   /** Ceiling on how many nodes the layout stage positions. */
   maxNodes?: number | undefined;
+  /** Run the optional Python sidecar for clusters, betweenness and cycle cuts. */
+  deep?: boolean | undefined;
+  /** Diff against this ref instead of the working tree. */
+  since?: string | undefined;
+  /** Extra ignore globs, on top of the built-in list. */
+  ignore?: string[] | undefined;
   quiet?: boolean;
 }
 
@@ -31,6 +37,9 @@ export async function runScan(options: ScanOptions): Promise<Snapshot> {
   const snapshot = await analyze({
     cwd: options.dir,
     ...(options.maxNodes === undefined ? {} : { maxNodes: options.maxNodes }),
+    ...(options.deep === undefined ? {} : { deep: options.deep }),
+    ...(options.since === undefined ? {} : { since: options.since }),
+    ...(options.ignore === undefined ? {} : { ignore: options.ignore }),
     onStage: (stage) => {
       spinner?.update(
         `${stage.stage}${stage.ok ? "" : " failed"} · ${formatDuration(stage.durationMs)}`,

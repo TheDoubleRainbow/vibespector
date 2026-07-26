@@ -1,10 +1,15 @@
 <script lang="ts">
   import { deriveDegrees } from "./lib/degrees.js";
   import { filterNodes } from "./lib/filter.js";
+  import { scopeIds } from "./lib/scope.js";
   import type { Snapshot } from "@vibespector/schema";
   import { loadSnapshot, snapshotStore } from "./lib/state/snapshot.svelte.js";
   import { view, watchHistory } from "./lib/state/view.svelte.js";
   import type { Component } from "svelte";
+  import ClusterChips from "./lib/components/ClusterChips.svelte";
+  import DeadCodeView from "./lib/components/DeadCodeView.svelte";
+  import DiffPanel from "./lib/components/DiffPanel.svelte";
+  import DetailDrawer from "./lib/components/DetailDrawer.svelte";
   import EmptyState from "./lib/components/EmptyState.svelte";
   import FolderChips from "./lib/components/FolderChips.svelte";
   import IssueList from "./lib/components/IssueList.svelte";
@@ -21,7 +26,11 @@
   const snapshot = $derived(snapshotStore.snapshot);
   const degrees = $derived(deriveDegrees(snapshot?.edges ?? []));
   const visible = $derived(
-    filterNodes(snapshot?.nodes ?? [], { query: view.query, folders: view.folders }),
+    filterNodes(snapshot?.nodes ?? [], {
+      query: view.query,
+      folders: view.folders,
+      ids: scopeIds(snapshot, view.mode, view.cluster),
+    }),
   );
 
   /**
@@ -60,6 +69,7 @@
           <div class="flex flex-col gap-2 border-b border-base-300 px-3 py-2.5">
             <SearchBar matched={visible.length} total={snapshot.nodes.length} />
             <FolderChips {snapshot} />
+            <ClusterChips {snapshot} />
           </div>
           <TreeView nodes={visible} {degrees} />
         </aside>
@@ -83,17 +93,35 @@
             </div>
           {/if}
         </section>
+
+        <DetailDrawer {snapshot} />
       </div>
     {:else if view.mode === "dead"}
-      <EmptyState
-        title="Dead-code mode arrives in milestone 6"
-        body="It will list unused files, unused exports and unused dependencies, each with the reason it was flagged — and a dismissal that sticks."
-      />
+      <div class="flex min-h-0 flex-1">
+        <div class="min-w-0 flex-1">
+          <DeadCodeView {snapshot} />
+        </div>
+        <DetailDrawer {snapshot} />
+      </div>
     {:else}
-      <EmptyState
-        title="Uncommitted mode arrives in milestone 7"
-        body="It will project your working-tree diff onto the module graph and show everything downstream of it."
-      />
+      <div class="flex min-h-0 flex-1">
+        <aside
+          class="flex w-full min-w-0 flex-col border-r border-base-300 lg:w-[28rem]"
+          aria-label="Diff"
+        >
+          <DiffPanel {snapshot} />
+        </aside>
+
+        <section class="hidden min-w-0 flex-1 lg:flex">
+          {#if GraphCanvas}
+            <GraphCanvas {snapshot} />
+          {:else}
+            <EmptyState title="Loading the graph…" />
+          {/if}
+        </section>
+
+        <DetailDrawer {snapshot} />
+      </div>
     {/if}
   {/if}
 </div>

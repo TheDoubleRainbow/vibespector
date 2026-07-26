@@ -49,7 +49,8 @@
       { "path": "packages/ui/src/Unused.ts", "symbol": "renderBadge" },
       { "path": "packages/ui/src/index.ts", "symbol": "renderBadge" },
       { "path": "packages/core/src/audit.ts", "symbol": "describe" },
-      { "path": "packages/core/src/policy.ts", "symbol": "isReserved" }
+      { "path": "packages/core/src/policy.ts", "symbol": "isReserved" },
+      { "path": "packages/core/src/index.ts", "symbol": "auditTrail" }
     ],
     "unusedDependencies": []
   },
@@ -71,5 +72,18 @@
 
   "openQuestions": [
     "`renderBadge` is listed twice in unusedExports — once at its declaration and once at the barrel re-export. Whether the UI should collapse those into one finding is a presentation decision, but the analysis should surface both so the user knows there are two lines to delete."
+  ],
+
+  "corrections": [
+    {
+      "when": "milestone 6",
+      "what": "Added `packages/core/src/index.ts#auditTrail` to unusedExports.",
+      "why": "This oracle was internally inconsistent, and it was the analyzer that found it. `auditTrail` is declared in audit.ts and imported directly by user.ts, so the declaration is alive — but the core barrel's re-export of it is imported by nobody, exactly like `renderBadge` in the ui barrel, which this file already listed. By the rule stated in openQuestions above ('the analysis should surface both so the user knows there are two lines to delete') the core-barrel re-export belongs here too. Verified by hand against the three files before changing anything: this is an omission in a hand-written expectation, not the expectation being bent to fit the implementation. The distinction matters — bending it is precisely the failure these oracles exist to prevent."
+    },
+    {
+      "when": "milestone 6",
+      "what": "`packages/core/src/index.ts` re-exports the type `User`, which nothing imports. It is reported at `info` severity and so is deliberately still absent from unusedExports above.",
+      "why": "Same call as `UserRole` in the next-app-router fixture. See that file's openQuestions and PLAN §6."
+    }
   ]
 }

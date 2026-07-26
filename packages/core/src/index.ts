@@ -10,7 +10,13 @@ import { resolveOptions, type AnalyzeOptions } from "./options.js";
 import { runPipeline, type Stage } from "./pipeline.js";
 import { discoverStage, findProjectRoot } from "./stages/01-discover.js";
 import { graphStage } from "./stages/02-graph.js";
+import { frameworkStage } from "./stages/03-framework.js";
+import { symbolsStage } from "./stages/04-symbols.js";
+import { deadCodeStage } from "./stages/05-deadcode.js";
+import { gitStage } from "./stages/06-git.js";
+import { metricsStage } from "./stages/07-metrics.js";
 import { layoutStage } from "./stages/08-layout.js";
+import { deepStage } from "./stages/09-deep.js";
 
 export type {
   AnalysisContext,
@@ -28,7 +34,17 @@ export {
 export { findProjectRoot } from "./stages/01-discover.js";
 
 /** Every stage, in run order. Later milestones append rather than reorder. */
-export const STAGES: readonly Stage[] = [discoverStage, graphStage, layoutStage];
+export const STAGES: readonly Stage[] = [
+  discoverStage,
+  graphStage,
+  frameworkStage,
+  symbolsStage,
+  deadCodeStage,
+  gitStage,
+  metricsStage,
+  layoutStage,
+  deepStage,
+];
 
 /**
  * Analyzes a project directory and returns a snapshot.
@@ -63,14 +79,13 @@ function toSnapshotInput(
     generatedAt: new Date().toISOString(),
     root: ctx.root,
     project: ctx.project,
-    // Framework detection is M4. An empty list means "nobody looked", which the
-    // UI already has to handle for projects that genuinely match no adapter.
-    frameworks: [],
+    frameworks: ctx.frameworks,
     engines: ctx.engines,
     nodes,
     edges,
     groups: [...ctx.groups.values()],
     issues: ctx.issues,
+    ...(ctx.git === undefined ? {} : { git: ctx.git }),
     ...(ctx.layout === undefined ? {} : { layout: ctx.layout }),
     stages,
     stats: {
