@@ -57,6 +57,12 @@ export function clearFolders(): void {
   commit(false);
 }
 
+/** Clicking the focused cluster again clears it, as with a selected file. */
+export function focusCluster(id: string | null): void {
+  view.cluster = view.cluster === id ? null : id;
+  commit(false);
+}
+
 /** Clicking the selected file again deselects it, so there is always a way out. */
 export function select(path: string | null): void {
   view.selected = view.selected === path ? null : path;
@@ -67,6 +73,7 @@ function apply(next: ViewParams): void {
   view.mode = next.mode;
   view.query = next.query;
   view.folders = next.folders;
+  view.cluster = next.cluster;
   view.selected = next.selected;
 }
 

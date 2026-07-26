@@ -1,7 +1,7 @@
 {
   "name": "@vibespector/core",
   "version": "0.0.0",
-  "description": "vibespector's analysis engine — turns a project directory into a Snapshot.",
+  "description": "vibespector's analysis engine \u2014 turns a project directory into a Snapshot.",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",
@@ -21,6 +21,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@vibespector/py-bridge": "workspace:*",
     "@vibespector/schema": "workspace:*",
     "elkjs": "^0.12.0",
     "graphology": "^0.26.0",

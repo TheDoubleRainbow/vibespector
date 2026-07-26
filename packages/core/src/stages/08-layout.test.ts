@@ -46,21 +46,39 @@ describe("08-layout", () => {
     }
   });
 
-  it("sizes a node by how many modules import it", async () => {
+  it("sizes a node by its structural importance", async () => {
     const snapshot = await analyze({ cwd: fixture("next-app-router") });
     const nodes = snapshot.layout?.nodes ?? {};
 
-    const importers = new Map<string, number>();
-    for (const edge of snapshot.edges) {
-      importers.set(edge.to, (importers.get(edge.to) ?? 0) + 1);
-    }
+    const ranked = [...snapshot.nodes]
+      .filter((node) => node.metrics?.pagerank !== undefined)
+      .sort((a, b) => (b.metrics!.pagerank ?? 0) - (a.metrics!.pagerank ?? 0));
 
-    const busiest = [...importers.entries()].sort((a, b) => b[1] - a[1])[0];
-    if (busiest === undefined) throw new Error("fixture has no edges");
-    const orphan = snapshot.nodes.find((node) => !importers.has(node.id));
-    if (orphan === undefined) throw new Error("fixture has no unimported file");
+    const most = ranked[0];
+    const least = ranked[ranked.length - 1];
+    if (most === undefined || least === undefined) throw new Error("no metrics");
+    expect(most.metrics!.pagerank).toBeGreaterThan(least.metrics!.pagerank!);
 
-    expect(nodes[busiest[0]]!.height).toBeGreaterThan(nodes[orphan.id]!.height);
+    expect(nodes[most.id]!.height).toBeGreaterThan(nodes[least.id]!.height);
+  });
+
+  it("draws a type-only module at minimum height however many files import it", async () => {
+    // `src/types/user.ts` has two importers and no runtime presence at all —
+    // every edge into it is erased at build time. Sizing it by raw importer
+    // count would draw a module that ships nothing as one of the busiest things
+    // in the project.
+    const snapshot = await analyze({ cwd: fixture("next-app-router") });
+    const nodes = snapshot.layout?.nodes ?? {};
+
+    const types = nodes["src/types/user.ts"];
+    const orphan = nodes["src/components/Orphan.tsx"];
+    expect(types).toBeDefined();
+    expect(orphan).toBeDefined();
+    expect(types!.height).toBe(orphan!.height);
+
+    // Still two importers, so the fact is recorded — just not as size.
+    const node = snapshot.nodes.find((entry) => entry.id === "src/types/user.ts");
+    expect(node?.metrics?.inDegree).toBe(2);
   });
 
   it("draws only the best-connected nodes when over the budget", async () => {

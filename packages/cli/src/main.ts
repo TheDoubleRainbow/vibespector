@@ -21,9 +21,6 @@ type Command = (typeof COMMANDS)[number];
  * output and they did not.
  */
 const PLANNED: Record<string, string> = {
-  mode: "milestone 6 (dead code) and 7 (diff)",
-  since: "milestone 7 (diff mode)",
-  deep: "milestone 5 (python sidecar)",
   watch: "milestone 8 (watch mode)",
   "no-cache": "milestone 8 (caching)",
 };
@@ -43,6 +40,7 @@ const HELP = `
     --host <host>    interface to bind (default 127.0.0.1)
     --out <path>     where scan writes its snapshot
     --max-nodes <n>  how many modules the graph draws (default ${DEFAULT_MAX_NODES})
+    --deep           run the Python sidecar: clusters, betweenness, cycle cuts
     --no-open        do not open a browser
     --quiet          suppress the terminal report
     --version        print the version
@@ -92,6 +90,8 @@ export async function main(argv: string[]): Promise<number> {
   const host = flags.host ?? "127.0.0.1";
   const quiet = flags.quiet === true;
 
+  const deep = flags.deep === true;
+
   const maxNodes =
     flags["max-nodes"] === undefined ? undefined : Number(flags["max-nodes"]);
   if (maxNodes !== undefined && (!Number.isInteger(maxNodes) || maxNodes < 1)) {
@@ -110,6 +110,7 @@ export async function main(argv: string[]): Promise<number> {
       const snapshot = await runScan({
         dir: resolve(target ?? process.cwd()),
         maxNodes,
+        deep,
         quiet: true,
       });
       process.stdout.write(`${JSON.stringify(snapshot)}\n`);
@@ -118,7 +119,13 @@ export async function main(argv: string[]): Promise<number> {
 
     case "scan": {
       const dir = resolve(target ?? process.cwd());
-      await runScan({ dir, out: flags.out ?? (await defaultOut(dir)), maxNodes, quiet });
+      await runScan({
+        dir,
+        out: flags.out ?? (await defaultOut(dir)),
+        maxNodes,
+        deep,
+        quiet,
+      });
       return 0;
     }
 
@@ -136,6 +143,7 @@ export async function main(argv: string[]): Promise<number> {
         dir,
         out: flags.out ?? (await defaultOut(dir)),
         maxNodes,
+        deep,
         quiet,
       });
       await runServe({ snapshot, port, host, open: flags["no-open"] !== true });

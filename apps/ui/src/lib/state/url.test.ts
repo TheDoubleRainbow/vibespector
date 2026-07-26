@@ -7,10 +7,13 @@ describe("decodeView", () => {
   });
 
   it("reads every field", () => {
-    expect(decodeView("?mode=dead&q=button&folders=src/app,src/lib&sel=src/a.ts")).toEqual({
+    expect(
+      decodeView("?mode=dead&q=button&folders=src/app,src/lib&cl=cluster:0&sel=src/a.ts"),
+    ).toEqual({
       mode: "dead",
       query: "button",
       folders: ["src/app", "src/lib"],
+      cluster: "cluster:0",
       selected: "src/a.ts",
     });
   });
@@ -40,6 +43,7 @@ describe("encodeView", () => {
       mode: "diff",
       query: "src/components",
       folders: ["src", "packages/ui"],
+      cluster: "cluster:2",
       selected: "src/components/Button.tsx",
     };
 

@@ -62,6 +62,14 @@ export interface AnalyzeOptions {
   skipStages?: string[];
   /** Ceiling on positioned nodes. See {@link DEFAULT_MAX_NODES}. */
   maxNodes?: number;
+  /**
+   * Run the optional Python sidecar for clusters, betweenness and cycle cuts.
+   *
+   * Off by default because it costs a subprocess and an install the tool does
+   * not otherwise need. Everything it produces is an improvement on a snapshot
+   * that is already complete without it.
+   */
+  deep?: boolean;
   /** Called as each stage finishes, so a CLI can render progress live. */
   onStage?: (report: StageReport) => void;
 }
@@ -71,6 +79,7 @@ export interface ResolvedAnalyzeOptions {
   ignore: string[];
   skipStages: ReadonlySet<string>;
   maxNodes: number;
+  deep: boolean;
   onStage: ((report: StageReport) => void) | undefined;
 }
 
@@ -83,6 +92,7 @@ export function resolveOptions(options: AnalyzeOptions = {}): ResolvedAnalyzeOpt
       options.maxNodes === undefined || !Number.isFinite(options.maxNodes)
         ? DEFAULT_MAX_NODES
         : Math.max(0, Math.floor(options.maxNodes)),
+    deep: options.deep === true,
     onStage: options.onStage,
   };
 }

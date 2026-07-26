@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import type { Snapshot } from "@vibespector/schema";
+  import { clusterNodeIds } from "../filter.js";
   import { deriveGraph } from "../graph/derive.js";
   import {
     IDENTITY,
@@ -30,6 +31,7 @@
     deriveGraph(snapshot, {
       query: view.query,
       folders: view.folders,
+      ids: clusterNodeIds(snapshot, view.cluster),
       selected: view.selected,
     }),
   );

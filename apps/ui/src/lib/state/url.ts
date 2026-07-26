@@ -5,6 +5,15 @@ export interface ViewParams {
   mode: Mode;
   query: string;
   folders: string[];
+  /**
+   * Group id of the architectural cluster in focus, or `null`.
+   *
+   * Separate from `folders` because a cluster is not a path. Communities from
+   * the deep analysis routinely straddle three directories — that they disagree
+   * with the folder tree is the entire reason they are worth showing — so they
+   * can only be filtered by membership.
+   */
+  cluster: string | null;
   selected: string | null;
 }
 
@@ -12,6 +21,7 @@ export const DEFAULT_VIEW: ViewParams = {
   mode: "overview",
   query: "",
   folders: [],
+  cluster: null,
   selected: null,
 };
 
@@ -32,6 +42,7 @@ export function decodeView(search: string): ViewParams {
     mode: isMode(mode) ? mode : DEFAULT_VIEW.mode,
     query: params.get("q") ?? "",
     folders: folders === null || folders === "" ? [] : folders.split(","),
+    cluster: params.get("cl"),
     selected: params.get("sel"),
   };
 }
@@ -48,6 +59,7 @@ export function encodeView(view: ViewParams): string {
   if (view.mode !== DEFAULT_VIEW.mode) params.set("mode", view.mode);
   if (view.query !== "") params.set("q", view.query);
   if (view.folders.length > 0) params.set("folders", view.folders.join(","));
+  if (view.cluster !== null) params.set("cl", view.cluster);
   if (view.selected !== null) params.set("sel", view.selected);
 
   const encoded = params.toString();

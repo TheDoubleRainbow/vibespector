@@ -1,6 +1,7 @@
 import { access } from "node:fs/promises";
 import { resolve } from "node:path";
 import { findProjectRoot } from "@vibespector/core";
+import { probeSidecar } from "@vibespector/py-bridge";
 import { SNAPSHOT_VERSION } from "@vibespector/schema";
 import { uiDistDir } from "@vibespector/ui";
 import { info, pc } from "../term/ui.js";
@@ -74,10 +75,17 @@ export async function runDoctor(dir: string): Promise<number> {
     detail: ui ? uiDistDir : `missing at ${uiDistDir} — run \`pnpm build\``,
   });
 
+  // Asks the sidecar itself rather than guessing from a file on disk. "python
+  // exists" and "deep analysis works" are different questions — a python with
+  // no networkx passes the first and fails the second — and the whole point of
+  // `doctor` is to report the one the user will actually hit.
+  const sidecar = await probeSidecar({ cwd: root, timeoutMs: 10_000 });
   checks.push({
     label: "python sidecar",
-    ok: false,
-    detail: "not implemented until milestone 5",
+    ok: sidecar.ok,
+    detail: sidecar.ok
+      ? `python ${sidecar.python} · networkx ${sidecar.networkx} (${sidecar.location.source}) — \`--deep\` available`
+      : `${sidecar.message} — \`--deep\` unavailable, the JavaScript metrics still run`,
     advisory: true,
   });
 

@@ -138,12 +138,20 @@ describe.each(FIXTURES)("analyze(%s)", (fixture) => {
       "02-graph",
       "03-framework",
       "04-symbols",
+      "07-metrics",
       "08-layout",
+      "09-deep",
     ]);
     for (const stage of snapshot.stages) {
       expect(stage.error, `${stage.stage}: ${stage.error?.message}`).toBeUndefined();
       expect(stage.ok).toBe(true);
     }
+
+    // `09-deep` is opt-in, so a default scan must record it as deliberately
+    // skipped rather than failed — and say how to turn it on.
+    const deep = snapshot.stages.find((stage) => stage.stage === "09-deep");
+    expect(deep?.skipped).toBe(true);
+    expect(deep?.note).toContain("--deep");
   });
 
   it("positions every node", async () => {

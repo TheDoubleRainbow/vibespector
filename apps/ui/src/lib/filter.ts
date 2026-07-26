@@ -5,6 +5,15 @@ export interface NodeFilters {
   query: string;
   /** Folder paths to keep. Empty means "everything", not "nothing". */
   folders: readonly string[];
+  /**
+   * Explicit node ids to keep, for filters that are not about paths.
+   *
+   * An architectural cluster is the case this exists for: a community that
+   * spans `src/lib` and `src/app` cannot be expressed as a folder, and that it
+   * cannot is precisely what makes it worth looking at. `undefined` means
+   * "everything", matching how the other two fields read.
+   */
+  ids?: ReadonlySet<string> | undefined;
 }
 
 /**
@@ -20,8 +29,10 @@ export function filterNodes(
 ): GraphNode[] {
   const query = filters.query.trim().toLowerCase();
   const folders = filters.folders;
+  const ids = filters.ids;
 
   return nodes.filter((node) => {
+    if (ids !== undefined && !ids.has(node.id)) return false;
     if (folders.length > 0 && !folders.some((folder) => isWithin(node.folder, folder))) {
       return false;
     }
@@ -92,6 +103,25 @@ export function deriveChips(snapshot: Snapshot, limit = 10): FolderChip[] {
     .slice(0, Math.max(0, limit - workspaces.length));
 
   return [...workspaces, ...folders];
+}
+
+/**
+ * The node set of a focused cluster, or `undefined` for "no cluster filter".
+ *
+ * `undefined` rather than an empty set for the unfocused case, because an empty
+ * set is a legitimate answer that means "show nothing" — and a cluster id left
+ * over in a shared URL, after a scan that ran without `--deep`, must widen the
+ * view back to everything rather than blank it.
+ */
+export function clusterNodeIds(
+  snapshot: Snapshot | null,
+  clusterId: string | null,
+): ReadonlySet<string> | undefined {
+  if (snapshot === null || clusterId === null) return undefined;
+  const group = snapshot.groups.find(
+    (candidate) => candidate.kind === "cluster" && candidate.id === clusterId,
+  );
+  return group === undefined ? undefined : new Set(group.nodes);
 }
 
 function commonFolder(paths: readonly string[]): string {

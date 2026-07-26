@@ -1,10 +1,11 @@
 <script lang="ts">
   import { deriveDegrees } from "./lib/degrees.js";
-  import { filterNodes } from "./lib/filter.js";
+  import { clusterNodeIds, filterNodes } from "./lib/filter.js";
   import type { Snapshot } from "@vibespector/schema";
   import { loadSnapshot, snapshotStore } from "./lib/state/snapshot.svelte.js";
   import { view, watchHistory } from "./lib/state/view.svelte.js";
   import type { Component } from "svelte";
+  import ClusterChips from "./lib/components/ClusterChips.svelte";
   import DetailDrawer from "./lib/components/DetailDrawer.svelte";
   import EmptyState from "./lib/components/EmptyState.svelte";
   import FolderChips from "./lib/components/FolderChips.svelte";
@@ -22,7 +23,11 @@
   const snapshot = $derived(snapshotStore.snapshot);
   const degrees = $derived(deriveDegrees(snapshot?.edges ?? []));
   const visible = $derived(
-    filterNodes(snapshot?.nodes ?? [], { query: view.query, folders: view.folders }),
+    filterNodes(snapshot?.nodes ?? [], {
+      query: view.query,
+      folders: view.folders,
+      ids: clusterNodeIds(snapshot, view.cluster),
+    }),
   );
 
   /**
@@ -61,6 +66,7 @@
           <div class="flex flex-col gap-2 border-b border-base-300 px-3 py-2.5">
             <SearchBar matched={visible.length} total={snapshot.nodes.length} />
             <FolderChips {snapshot} />
+            <ClusterChips {snapshot} />
           </div>
           <TreeView nodes={visible} {degrees} />
         </aside>
