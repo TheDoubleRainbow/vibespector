@@ -1,7 +1,7 @@
 {
   "name": "@vibespector/core",
   "version": "0.0.0",
-  "description": "vibespector's analysis engine \u2014 turns a project directory into a Snapshot.",
+  "description": "vibespector's analysis engine — turns a project directory into a Snapshot.",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",
@@ -27,7 +27,7 @@
     "graphology": "^0.26.0",
     "graphology-metrics": "^2.4.0",
     "knip": "^6.29.0",
-    "simple-git": "^3.36.0",
+    "simple-git": "^4.3.0",
     "skott": "^0.35.11",
     "tinyglobby": "^0.2.17",
     "ts-morph": "^28.0.0",
